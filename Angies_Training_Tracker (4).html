@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Angie's Training Tracker</title>
+<style>
+* { box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 12px; background: #f0f2f5; color: #1a1a1a; font-size: 16px; }
+h1 { font-size: 1.4rem; margin: 0 0 12px; }
+.card { background: white; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+h2 { font-size: 1.1rem; margin: 0 0 10px; }
+label { display: block; margin: 8px 0 4px; font-size: 0.9rem; color: #444; font-weight: 500; }
+input, select, textarea { width: 100%; padding: 12px; font-size: 1rem; border: 1px solid #ccc; border-radius: 10px; background: #fafafa; }
+.row { display: flex; gap: 8px; }
+.row > div { flex: 1; }
+button { background: #1a73e8; color: white; border: none; padding: 14px; border-radius: 10px; font-size: 1rem; width: 100%; margin-top: 12px; font-weight: 600; }
+button.secondary { background: #5f6368; margin-top: 8px; }
+button:active { opacity: 0.85; }
+.exercise { margin: 12px 0; padding: 12px; background: #f8f9fa; border-radius: 10px; }
+.exercise select { margin-bottom: 8px; }
+.history { max-height: 300px; overflow-y: auto; font-size: 0.9rem; }
+.entry { padding: 8px 0; border-bottom: 1px solid #eee; }
+.note { font-size: 0.85rem; color: #555; margin-top: 8px; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<h1>Angie's Training Tracker</h1>
+
+<div class="card" id="intro">
+  <h2 id="todayText">Today is ...</h2>
+  <p id="trainingText">Your training is: ...</p>
+  <button id="btnStart">Start</button>
+</div>
+
+<div class="card hidden" id="workout">
+  <h2 id="dayTitle">Today's Exercises</h2>
+  <div id="exercises"></div>
+  <label>Notes</label>
+  <textarea id="notes" rows="2" placeholder="optional"></textarea>
+  <button id="btnSave">Save Workout</button>
+  <button class="secondary" id="btnBack">Back</button>
+</div>
+
+<div class="card">
+  <h2>Recent Workouts</h2>
+  <div class="history" id="history"></div>
+  <button class="secondary" id="btnExport">Export CSV</button>
+  <button class="secondary" id="btnClear">Clear All</button>
+</div>
+
+<script>
+const KEY_CONFIG = "angieTrainingConfig_v2";
+const KEY_LOG = "angieTrainingLog_v2";
+
+const defaultConfig = {
+  Monday: {
+    title: "Arms, Posture, Abdomen",
+    exercises: [
+      "Lat Pulldown/Triceps Pushdown - 40kg - 3 x 10",
+      "Underhand Lat Pulldown - 80 kg - 3 x 10",
+      "Push-Ups - 2 x 10",
+      "Bench Dips - 3 x 10",
+      "Treadmill (5Km)",
+      "Dead-Bugs - 6kg",
+      "Front Plank - 90sec",
+      "Treadmill - 5 km - 135bpm"
+    ]
+  },
+  Tuesday: {
+    title: "Mobility & Stretching",
+    exercises: [
+      "Mobility Stretching - 10 to 15 min",
+      "Rowing (3 km)",
+      "Cross Trainer (5 km)"
+    ]
+  },
+  Wednesday: {
+    title: "Core & Posture",
+    exercises: [
+      "Side Plank - 3 each side",
+      "Bird dogs -5sec",
+      "Single leg hip thrust - 3 x 10",
+      "Cross Trainer (5 km)"
+    ]
+  },
+  Thursday: {
+    title: "Leg day",
+    exercises: [
+      "Squats - 3 x 10 - 12.5kg",
+      "Hip Thrusts - 3 x 10 - 10kg",
+      "Leg Extension Machine - 3 x 10 - 100kg",
+      "Leg Curl Machine - 3 x 10 - 40kg",
+      "Standing Calf Raiser - 3 x 15",
+      "Back Lat Pulldown wide - 70kg",
+      "No cardio"
+    ]
+  },
+  Friday: {
+    title: "Resting Day",
+    exercises: ["Rest"]
+  },
+  Saturday: {
+    title: "Anti-Rotation-Core",
+    exercises: [
+      "Plank with shoulder taps - 3 x 60 sec - 20 taps",
+      "Cross Trainer"
+    ]
+  },
+  Sunday: {
+    title: "Light stretching",
+    exercises: [
+      "Light Stretching - 10min body cool down",
+      "Cross Trainer"
+    ]
+  }
+};
+
+const allExercises = [
+  "Lat Pulldown/Triceps Pushdown - 40kg - 3 x 10",
+  "Underhand Lat Pulldown - 80 kg - 3 x 10",
+  "Push-Ups - 2 x 10",
+  "Bench Dips - 3 x 10",
+  "Treadmill (5Km)",
+  "Dead-Bugs - 6kg",
+  "Front Plank - 90sec",
+  "Treadmill - 5 km - 135bpm",
+  "Mobility Stretching - 10 to 15 min",
+  "Rowing (3 km)",
+  "Cross Trainer (5 km)",
+  "Side Plank - 3 each side",
+  "Bird dogs -5sec",
+  "Single leg hip thrust - 3 x 10",
+  "Squats - 3 x 10 - 12.5kg",
+  "Hip Thrusts - 3 x 10 - 10kg",
+  "Leg Extension Machine - 3 x 10 - 100kg",
+  "Leg Curl Machine - 3 x 10 - 40kg",
+  "Standing Calf Raiser - 3 x 15",
+  "Back Lat Pulldown wide - 70kg",
+  "No cardio",
+  "Plank with shoulder taps - 3 x 60 sec - 20 taps",
+  "Cross Trainer",
+  "Light Stretching - 10min body cool down",
+  "Rest"
+];
+
+function loadConfig() {
+  try {
+    const saved = localStorage.getItem(KEY_CONFIG);
+    return saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(defaultConfig));
+  } catch(e) {
+    return JSON.parse(JSON.stringify(defaultConfig));
+  }
+}
+function saveConfig(cfg) {
+  localStorage.setItem(KEY_CONFIG, JSON.stringify(cfg));
+}
+
+function loadLog() {
+  try { return JSON.parse(localStorage.getItem(KEY_LOG) || "[]"); }
+  catch(e) { return []; }
+}
+function saveLog(data) {
+  localStorage.setItem(KEY_LOG, JSON.stringify(data));
+}
+
+const days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+function getToday() {
+  return days[new Date().getDay()];
+}
+
+let config = loadConfig();
+let currentDay = getToday();
+
+function showIntro() {
+  const day = getToday();
+  currentDay = day;
+  document.getElementById("todayText").textContent = "Today is " + day;
+  const t = config[day] || {title: "Rest", exercises: []};
+  document.getElementById("trainingText").textContent = "Your training is: " + t.title;
+  document.getElementById("intro").classList.remove("hidden");
+  document.getElementById("workout").classList.add("hidden");
+}
+
+function showWorkout() {
+  const dayData = config[currentDay];
+  document.getElementById("dayTitle").textContent = currentDay + " – " + dayData.title;
+  const container = document.getElementById("exercises");
+  container.innerHTML = "";
+  dayData.exercises.forEach((ex, idx) => {
+    const div = document.createElement("div");
+    div.className = "exercise";
+    const sel = document.createElement("select");
+    allExercises.forEach(opt => {
+      const o = document.createElement("option");
+      o.value = opt;
+      o.textContent = opt;
+      if (opt === ex) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.addEventListener("change", () => {
+      config[currentDay].exercises[idx] = sel.value;
+      saveConfig(config);
+    });
+
+    const row = document.createElement("div");
+    row.className = "row";
+    const wDiv = document.createElement("div");
+    const wLabel = document.createElement("label");
+    wLabel.textContent = "Weight (kg)";
+    const wInp = document.createElement("input");
+    wInp.type = "number";
+    wInp.step = "0.5";
+    wInp.min = "0";
+    wInp.placeholder = "kg";
+    wInp.className = "weight";
+    wDiv.appendChild(wLabel);
+    wDiv.appendChild(wInp);
+
+    const rDiv = document.createElement("div");
+    const rLabel = document.createElement("label");
+    rLabel.textContent = "Reps / Duration";
+    const rInp = document.createElement("input");
+    rInp.type = "text";
+    rInp.placeholder = "e.g. 3x10 or 90sec";
+    rInp.className = "reps";
+    rDiv.appendChild(rLabel);
+    rDiv.appendChild(rInp);
+
+    const dDiv = document.createElement("div");
+    const dLabel = document.createElement("label");
+    dLabel.textContent = "Dist";
+    const dInp = document.createElement("input");
+    dInp.type = "text";
+    dInp.placeholder = "km";
+    dInp.className = "dist";
+    dDiv.appendChild(dLabel);
+    dDiv.appendChild(dInp);
+
+    row.appendChild(wDiv);
+    row.appendChild(rDiv);
+    row.appendChild(dDiv);
+
+    div.appendChild(sel);
+    div.appendChild(row);
+    container.appendChild(div);
+  });
+  document.getElementById("intro").classList.add("hidden");
+  document.getElementById("workout").classList.remove("hidden");
+}
+
+function renderHistory() {
+  const data = loadLog().slice().reverse();
+  const el = document.getElementById("history");
+  if (!data.length) { el.innerHTML = "<em>No workouts yet</em>"; return; }
+  el.innerHTML = data.slice(0, 30).map(e => `
+    <div class="entry">
+      <strong>${e.date} – ${e.day}</strong><br>
+      ${e.exercises.map(ex => {
+        let s = ex.name;
+        if (ex.weight) s += " | " + ex.weight + "kg";
+        if (ex.reps) s += " | " + ex.reps;
+        if (ex.dist) s += " | " + ex.dist;
+        return s;
+      }).join("<br>")}
+      ${e.notes ? "<br><small>" + e.notes + "</small>" : ""}
+    </div>
+  `).join("");
+}
+
+function updateTargetIfBetter(exName, loggedWeight, loggedReps) {
+  // Simple progression: if a numeric weight was logged higher than the one in the name, update the string
+  if (!loggedWeight || isNaN(parseFloat(loggedWeight))) return exName;
+  const w = parseFloat(loggedWeight);
+  const match = exName.match(/(\d+(?:\.\d+)?)\s*kg/i);
+  if (match) {
+    const oldW = parseFloat(match[1]);
+    if (w > oldW) {
+      return exName.replace(match[0], w + "kg");
+    }
+  } else if (w > 0) {
+    // append weight if none was present
+    return exName + " - " + w + "kg";
+  }
+  return exName;
+}
+
+function saveWorkout() {
+  const blocks = document.querySelectorAll("#exercises .exercise");
+  const exercises = [];
+  blocks.forEach((block, idx) => {
+    const sel = block.querySelector("select");
+    const weightInp = block.querySelector(".weight");
+    const repsInp = block.querySelector(".reps");
+    const distInp = block.querySelector(".dist");
+    const name = sel.value;
+    const weight = weightInp.value;
+    const reps = repsInp.value;
+    const dist = distInp.value;
+    exercises.push({ name, weight, reps, dist });
+
+    // Auto-progress the stored exercise if weight increased
+    const newName = updateTargetIfBetter(name, weight, reps);
+    if (newName !== name) {
+      config[currentDay].exercises[idx] = newName;
+      // also update allExercises list if needed for future dropdowns
+      if (!allExercises.includes(newName)) allExercises.push(newName);
+    }
+  });
+  saveConfig(config);
+
+  const entry = {
+    date: new Date().toISOString().slice(0,10),
+    day: currentDay,
+    exercises: exercises,
+    notes: document.getElementById("notes").value
+  };
+  const log = loadLog();
+  log.push(entry);
+  saveLog(log);
+  document.getElementById("notes").value = "";
+  renderHistory();
+  alert("Saved" + (exercises.some(e => e.weight) ? " (targets updated if exceeded)" : ""));
+  showIntro();
+}
+
+function exportCSV() {
+  const data = loadLog();
+  if (!data.length) { alert("No data"); return; }
+  let csv = "date,day,exercise,weight,reps,dist,notes\n";
+  data.forEach(e => {
+    e.exercises.forEach(ex => {
+      csv += `"${e.date}","${e.day}","${(ex.name||"").replace(/"/g,'""')}","${ex.weight||""}","${(ex.reps||"").replace(/"/g,'""')}","${(ex.dist||"").replace(/"/g,'""')}","${(e.notes||"").replace(/"/g,'""')}"\n`;
+    });
+  });
+  const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "angie_training.csv";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+}
+
+function clearAll() {
+  if (confirm("Clear all saved workouts and reset exercise assignments?")) {
+    localStorage.removeItem(KEY_LOG);
+    localStorage.removeItem(KEY_CONFIG);
+    config = loadConfig();
+    renderHistory();
+    showIntro();
+    alert("Cleared");
+  }
+}
+
+document.getElementById("btnStart").addEventListener("click", showWorkout);
+document.getElementById("btnSave").addEventListener("click", saveWorkout);
+document.getElementById("btnBack").addEventListener("click", showIntro);
+document.getElementById("btnExport").addEventListener("click", exportCSV);
+document.getElementById("btnClear").addEventListener("click", clearAll);
+
+showIntro();
+renderHistory();
+</script>
+</body>
+</html>
