@@ -23,6 +23,10 @@ button:active { opacity: 0.85; }
 .entry { padding: 8px 0; border-bottom: 1px solid #eee; }
 .note { font-size: 0.85rem; color: #555; margin-top: 8px; }
 .hidden { display: none; }
+.modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); }
+.modal-content { background: white; margin: 10% auto; padding: 16px; border-radius: 14px; width: 90%; max-width: 600px; max-height: 80vh; overflow-y: auto; }
+.modal img { width: 100%; border-radius: 8px; }
+.close { float: right; font-size: 28px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -48,6 +52,15 @@ button:active { opacity: 0.85; }
   <div class="history" id="history"></div>
   <button class="secondary" id="btnExport">Export CSV</button>
   <button class="secondary" id="btnClear">Clear All</button>
+</div>
+
+<div id="guideModal" class="modal">
+  <div class="modal-content">
+    <span class="close" id="closeModal">&times;</span>
+    <h2 id="modalTitle">Guide</h2>
+    <img id="modalImg" src="" alt="Exercise guide" style="display:none;">
+    <p id="modalText"></p>
+  </div>
 </div>
 
 <script>
@@ -242,8 +255,17 @@ function showWorkout() {
     row.appendChild(rDiv);
     row.appendChild(dDiv);
 
+    const guideBtn = document.createElement("button");
+    guideBtn.textContent = "Guide";
+    guideBtn.className = "secondary";
+    guideBtn.style.marginTop = "8px";
+    guideBtn.style.width = "auto";
+    guideBtn.style.padding = "8px 16px";
+    guideBtn.addEventListener("click", () => showGuide(ex));
+
     div.appendChild(sel);
     div.appendChild(row);
+    div.appendChild(guideBtn);
     container.appendChild(div);
   });
   document.getElementById("intro").classList.add("hidden");
@@ -360,6 +382,39 @@ document.getElementById("btnSave").addEventListener("click", saveWorkout);
 document.getElementById("btnBack").addEventListener("click", showIntro);
 document.getElementById("btnExport").addEventListener("click", exportCSV);
 document.getElementById("btnClear").addEventListener("click", clearAll);
+
+const guides = {
+  "Push-Ups": { img: "pushups.jpg", text: "Keep body straight from head to heels. Lower chest close to floor, push back up. Focus on chest, triceps and core." },
+  "Squats": { img: "squats.jpg", text: "Feet shoulder-width, chest up, sit back and down until thighs are parallel. Drive through heels." },
+  "Dead-Bugs": { img: "deadbugs.jpg", text: "Lie on back, lower back pressed down. Extend opposite arm and leg slowly, return and switch." },
+  "Bird dogs": { img: "birddog.jpg", text: "On all fours, extend opposite arm and leg. Keep hips level and core tight. Hold briefly." },
+  "Side Plank": { img: "sideplank.jpg", text: "On forearm, body in straight line. Lift hips, hold. Switch sides." },
+  "Bench Dips": { img: "benchdips.jpg", text: "Hands on bench behind you, lower body by bending elbows, push back up. Keep shoulders down." }
+};
+
+function showGuide(exName) {
+  const modal = document.getElementById("guideModal");
+  const title = document.getElementById("modalTitle");
+  const img = document.getElementById("modalImg");
+  const text = document.getElementById("modalText");
+  title.textContent = exName;
+  const g = guides[exName] || guides[exName.split(" - ")[0]] || { text: "Perform with controlled form. Focus on the target muscles and breathe steadily." };
+  text.textContent = g.text;
+  if (g.img) {
+    img.src = g.img;
+    img.style.display = "block";
+  } else {
+    img.style.display = "none";
+  }
+  modal.style.display = "block";
+}
+
+document.getElementById("closeModal").addEventListener("click", () => {
+  document.getElementById("guideModal").style.display = "none";
+});
+window.addEventListener("click", (e) => {
+  if (e.target.id === "guideModal") document.getElementById("guideModal").style.display = "none";
+});
 
 showIntro();
 renderHistory();
